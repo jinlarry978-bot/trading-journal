@@ -1,0 +1,5 @@
+src/Config.js
+.clasp.json
+.clasprc.json
+node_modules/
+test/shots/
