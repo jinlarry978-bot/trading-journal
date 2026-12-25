@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>車輛管理</title>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#0d1a22);--panel:light-dark(#f1f5f6,#142631);--ink:light-dark(#0c1f2a,#e8f0f3);
+ --soft:light-dark(#4d626d,#9db3bf);--line:light-dark(#d5dfe3,#2a404d);--blue:light-dark(#12587a,#6cb8de);
+ --onblue:light-dark(#fff,#08202d);--sea:#0f4a68;--sand:#f0dfbd;--red:light-dark(#b9381f,#ff947c);--warn:light-dark(#fdeee9,#3a211c)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.12;font-weight:800;text-wrap:balance}
+h2{font-size:20px;line-height:1.3;font-weight:700}
+h3{font-size:16px;font-weight:700}
+small,.soft{color:var(--soft);font-size:14px}
+[hidden]{display:none!important}
+
+/* 版面：手機底部導覽，840px 以上改為側邊導覽 */
+#app{min-height:100%;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+nav{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{display:grid;justify-items:center;gap:2px;min-height:60px;align-content:center;border:0;background:none;color:var(--soft);font-size:13px}
+nav button.wide{display:none}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav [aria-current]{color:var(--blue);font-weight:700}
+nav .brand{display:none}
+.wrap{max-width:1120px;margin:auto;padding:24px 16px}
+.wrap>*+*{margin-top:36px}
+@media(min-width:840px){
+ #app{padding:0 0 0 208px}
+ nav{inset:0 auto 0 0;width:208px;grid-template-columns:1fr;align-content:start;gap:4px;padding:20px 12px;border:0;background:var(--panel)}
+ nav .brand{display:block;font-weight:800;font-size:20px;padding:4px 12px 16px}
+ nav button,nav button.wide{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:8px;font-size:16px}
+ nav [aria-current]{background:var(--blue);color:var(--onblue)}
+ .wrap{padding:32px 40px}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+}
+.two>*+*{margin-top:36px}
+@media(min-width:840px){.two>*+*,.wrap.two>*+*{margin-top:0}}
+
+/* 首屏：里程路線 */
+.hero{background:linear-gradient(#135a7e,var(--sea));color:#fff}
+.hero .soft{color:#cfe2ec}
+.hero .wrap{padding-block:28px 32px}
+.road{position:relative;height:148px;margin:20px 28px 0}
+.road::before{content:"";position:absolute;inset:62px -28px auto;height:24px;background:#0a3349;border-radius:12px}
+.road::after{content:"";position:absolute;inset:73px -14px auto;height:2px;background:repeating-linear-gradient(90deg,var(--sand) 0 14px,transparent 14px 26px);opacity:.65}
+.stop{position:absolute;top:62px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--sand);border:5px solid #0a3349;z-index:1}
+.stop.next{background:#0a3349;border-color:var(--sand)}
+.stop span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;font-size:13px;line-height:1.35;bottom:26px}
+.stop:nth-child(even) span{bottom:auto;top:26px}
+.stop b{display:block;font-size:15px}
+.stop:first-child span{transform:none;left:-24px;text-align:left}
+.stop:last-child span{transform:none;left:auto;right:-24px;text-align:right}
+
+/* 清單 */
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.rows{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.rows>li{border-bottom:1px solid var(--line)}
+.row{display:flex;gap:4px 16px;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:10px 0;border:0;background:none;text-align:left}
+button.row:hover{background:var(--panel)}
+.row>span:last-child{text-align:right;overflow-wrap:anywhere}
+.row>span:first-child{flex:1}
+.row .k{flex:0 0 42%!important;color:var(--soft)}
+.row i{font-style:normal;color:var(--blue)}
+.alert{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px;margin-top:8px;background:var(--panel);border-radius:8px}
+.alert.bad{background:var(--warn)}
+.alert.bad b{color:var(--red)}
+.alert p{font-size:15px}
+.big{font-size:clamp(34px,7vw,52px);font-weight:800;line-height:1.1}
+.bar{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 0}
+.bar u{grid-column:1/-1;display:block;height:10px;background:var(--panel);text-decoration:none;border-radius:0 4px 4px 0}
+.bar u::before{content:"";display:block;height:100%;width:var(--w);min-width:2px;background:var(--blue);border-radius:0 4px 4px 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin:0 0 20px}
+.figs b{display:block;font-size:24px;line-height:1.25}
+.ticks{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:0 0 10px}
+.ticks span{height:26px;border-radius:4px;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;color:var(--soft)}
+.ticks .done{background:var(--blue);border-color:var(--blue);color:var(--onblue)}
+.ticks .pre{border:2px solid var(--blue);color:var(--blue);font-weight:700}
+.ticks .gap{background:var(--warn);border:1px dashed var(--red);color:var(--red)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:4px;background:var(--panel);color:var(--soft);white-space:nowrap}
+.tag.blue{color:var(--blue)}.tag.red{background:var(--warn);color:var(--red)}
+.visit{padding:16px 0}
+.visit .items{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+/* 控制項 */
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--blue)}
+.btn.main{background:var(--blue);border-color:var(--blue);color:var(--onblue)}
+.btn.danger{color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tools input[type=search]{flex:1 1 200px}
+input,select{width:100%;min-height:44px;padding:8px 12px;border:1px solid light-dark(#8a9ba4,#5d7583);border-radius:8px;background:var(--bg)}
+.tools select{width:auto;flex:1 1 130px}
+.tabs{display:flex;gap:4px;margin-bottom:20px;overflow-x:auto;padding:3px}
+.tabs [aria-pressed=true]{background:var(--blue);color:var(--onblue);border-color:var(--blue)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.plan td,.plan th{text-align:center;padding:6px 8px}
+.plan th:first-child{text-align:left}
+.plan .on{background:var(--blue);color:var(--onblue)}
+code{font-family:ui-monospace,Consolas,monospace}
+
+/* 編輯面板：手機全螢幕，電腦右側 */
+dialog{border:0;padding:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(5 20 28/.55)}
+dialog form{height:100%;display:grid;grid-template-rows:auto 1fr auto}
+dialog header,dialog footer{padding:14px 16px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+dialog header h2{flex:1}
+dialog footer{border:0;border-top:1px solid var(--line);flex-wrap:wrap;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+dialog footer .main{flex:1}
+#fields{overflow-y:auto;padding:16px;display:grid;gap:16px;align-content:start}
+#fields label{display:grid;gap:4px;font-weight:600}
+#fields label small{font-weight:400}
+#err{color:var(--red);flex-basis:100%;font-size:15px}
+@media(min-width:840px){dialog{width:440px;margin-left:auto}}
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:9;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;max-width:calc(100vw - 32px)}
+#state{display:grid;place-content:center;justify-items:center;gap:16px;min-height:70vh;padding:24px;text-align:center}
+.spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="主選單"></nav>
+<main id="app"><div id="state"><div class="spin"></div><p>讀取試算表中…</p></div></main>
+<dialog id="dlg" aria-labelledby="dlgT"><form id="form" novalidate>
+ <header><h2 id="dlgT"></h2><button type="button" class="btn" id="cancel">取消</button></header>
+ <div id="fields"></div>
+ <footer><p id="err" role="alert" hidden></p><button type="button" class="btn danger" id="del" hidden>刪除</button><button class="btn main" id="ok">儲存</button></footer>
+</form></dialog>
+<datalist id="qty"><option>5罐</option><option>1個</option><option>自換</option></datalist>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+/* ---------- 共用 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = s => { const n = Number(String(s ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
+const fmt = n => Math.round(num(n)).toLocaleString('zh-TW');
+const money = n => (n < 0 ? '−' : '') + 'NT$' + fmt(Math.abs(n));
+const day = s => s ? s.replace(/-/g, '/') : '';
+const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+const toDate = s => new Date(s + 'T00:00:00Z');
+const daysTo = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+const addMonths = (s, m) => {
+  const d = toDate(s), dd = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + m);
+  d.setUTCDate(Math.min(dd, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.toISOString().slice(0, 10);
+};
+const call = (fn, arg) => new Promise((yes, no) => {
+  const r = google.script.run.withSuccessHandler(yes).withFailureHandler(e => no(new Error(String(e && e.message || e).replace(/^(Error|Exception):\s*/, ''))));
+  arg === undefined ? r[fn]() : r[fn](arg);
+});
+
+let D, page = 'home', mods = null, shown = {}, check = null;
+let F = { q: '', shop: '', st: '', loan: '', tab: '原廠規格', sort: '', mq: '', note: true };
+const V = (s, r, c) => D.sheets[s]?.v[r - 1]?.[c - 1] ?? '';   // 可比對的值
+const T = (s, r, c) => D.sheets[s]?.d[r - 1]?.[c - 1] ?? '';   // 顯示值
+const N = (s, r, c) => num(V(s, r, c));
+
+/* ---------- 計算口徑（對應 SPEC 第 3 節） ---------- */
+function calcLoan() {
+  const s = '貸款細目', list = [];
+  for (let r = 7; r <= 42; r++) {
+    if (V(s, r, 1) === '') continue;
+    const x = { r, no: N(s, r, 1), amt: N(s, r, 2), due: V(s, r, 3), preD: V(s, r, 4), pre: V(s, r, 5), paid: V(s, r, 6), int: V(s, r, 7), prin: V(s, r, 8), note: V(s, r, 10) };
+    x.st = x.paid ? 'done' : x.preD ? 'pre' : x.due < D.today ? 'gap' : 'todo';
+    list.push(x);
+  }
+  const paid = list.filter(x => x.prin !== '');
+  return { list, count: k => list.filter(x => x.st === k).length, last: paid.length ? paid[paid.length - 1].no : 0,
+    left: N('菜單', 13, 2) - paid.reduce((a, x) => a + num(x.prin), 0), interest: paid.reduce((a, x) => a + num(x.int), 0) };
+}
+const ALIAS = { '放油塞墊片': '卸油螺絲' };                       // 時程表與實際紀錄的品名對照
+function calcCare() {
+  const s = '保養時程', g = D.sheets[s]?.v || [], rows = [], visits = [];
+  for (let r = 21; r <= Math.min(40, g.length); r++) if (flat(V(s, r, 1))) rows.push({ r, name: flat(V(s, r, 1)) });
+  let c = 2;
+  for (; c <= 25 && V(s, 17, c); c++) {
+    visits.push({ c, date: V(s, 17, c), cost: N(s, 18, c), km: N(s, 19, c), items: rows.map(x => [x.name, flat(V(s, x.r, c))]).filter(x => x[1]) });
+  }
+  const plan = [];
+  if (c <= 25) for (let r = 3; r <= 16; r++) if (flat(V(s, r, c)) === '更換') { const n = flat(V(s, r, 1)); plan.push(ALIAS[n] || n); }
+  const last = visits[visits.length - 1];
+  return { rows, visits, plan, col: c, last, cost: visits.reduce((a, v) => a + v.cost, 0),
+    next: last && { date: addMonths(last.date, 6), km: last.km + 10000 } };
+}
+function calcParts() {
+  const s = '配件', list = (D.sheets[s]?.v || []).slice(1).map((v, i) => ({ r: i + 2, v }))
+    .filter(x => x.v.slice(0, 7).some(y => y !== ''))
+    .map(x => ({ r: x.r, date: x.v[0], shop: x.v[1], name: flat(x.v[2]), price: num(x.v[3]), how: x.v[4] || '', got: x.v[5] || '', fit: x.v[6] || '' }));
+  return { list, cost: list.reduce((a, x) => a + x.price, 0) };
+}
+function calcBuy() {
+  const s = '菜單'; let sum = 0;
+  for (const r of [10, 11, 12, 13, 14, 15, 16, 18, 19, 20]) sum += N(s, r, 2);
+  return { sum, sheet: -N(s, 24, 2), ok: Math.abs(-N(s, 24, 2) - sum) < .001 && Math.abs(N(s, 9, 2) - N(s, 5, 2) - N(s, 6, 2) - N(s, 7, 2) - N(s, 8, 2)) < .001 };
+}
+
+/* ---------- 頁面 ---------- */
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>', care: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9"/><path d="M14 6l3-3"/>',
+  loan: '<path d="M3 6h18v12H3z"/><path d="M3 10h18M7 15h4"/>', part: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  buy: '<path d="M4 16v-4l2-5h12l2 5v4z"/><path d="M4 12h16M7 16v2M17 16v2"/>', safe: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+  spec: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/>', mod: '<path d="M7 7h10v10H7z"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>'
+};
+const PAGES = [['home', '總覽'], ['care', '保養'], ['loan', '貸款'], ['part', '配件'], ['buy', '購車', 1], ['safe', '保險', 1], ['spec', '規格', 1], ['mod', '模組', 1], ['more', '更多']];
+const btn = (a, label, cls = '', extra = '') => `<button type="button" class="btn ${cls}" data-a="${a}" ${extra}>${esc(label)}</button>`;
+const kv = (sheet, r, c, label, type, show, hint) => `<li><button type="button" class="row" data-a="cell" data-s="${esc(sheet)}" data-r="${r}" data-c="${c}" data-t="${type}" data-l="${esc(label)}" data-h="${esc(hint || '')}"><span class="k">${esc(label)}</span><span>${esc(show ?? T(sheet, r, c)) || '<i>填寫</i>'}</span></button></li>`;
+const secret = (key, text) => `<button type="button" class="row" data-a="show" data-k="${key}"><span class="k">${esc(key)}</span><span>${shown[key] ? esc(text) : '••••••' + esc(String(text).slice(-3))} <i>${shown[key] ? '隱藏' : '顯示'}</i></span></button>`;
+const bars = list => { const m = Math.max(...list.map(x => x[1]), 1); return list.map(x => `<div class="bar"><span>${esc(x[0])}</span><b>${money(x[1])}</b><u style="--w:${(x[1] / m * 100).toFixed(1)}%"></u></div>`).join(''); };
+
+function alerts() {
+  const a = [], L = calcLoan(), C = calcCare(), P = calcParts(), end = V('車險', 1, 4);
+  if (!D.ready) a.push(['bad', '尚未初始化', '購車合計仍是手動數字，也還沒有異動紀錄。', 'more', '前往']);
+  if (D.missing.length) a.push(['bad', '找不到分頁', D.missing.join('、'), 'more', '檢查']);
+  if (end) {
+    const n = daysTo(D.today, end);
+    if (n < 0) a.push(['bad', '車險紀錄已過期 ' + -n + ' 天', '試算表的保期到 ' + day(end) + '。若已續保，請更新保單資料。', 'safe', '更新']);
+    else if (n <= 60) a.push(['bad', '車險 ' + n + ' 天後到期', '保期到 ' + day(end) + '。', 'safe', '查看']);
+  }
+  const gap = L.list.filter(x => x.st === 'gap');
+  if (gap.length) a.push(['', `貸款有 ${gap.length} 期未登錄`, `第 ${gap[0].no}–${gap[gap.length - 1].no} 期已過繳款期限，但試算表沒有紀錄。不代表未繳。`, 'loan', '補登']);
+  const memo = L.list.filter(x => x.note && x.due < D.today && L.list.some(y => y.due >= D.today)).pop();
+  if (memo) a.push(['', memo.note, `第 ${memo.no} 期期限為 ${day(memo.due)}。`, 'loan', '查看']);
+  if (C.next) {
+    const n = daysTo(D.today, C.next.date);
+    if (n < 0) a.push(['bad', '保養已超過 6 個月', `上次保養 ${day(C.last.date)}。`, 'care', '查看']);
+    else if (n <= 45) a.push(['', `保養 ${n} 天後到期`, `${day(C.next.date)} 或 ${fmt(C.next.km)} km，先到者為準。`, 'care', '查看']);
+  }
+  const un = P.list.filter(x => !x.fit);
+  if (un.length) a.push(['', `${un.length} 件配件未標示已安裝`, un.slice(0, 2).map(x => x.name).join('、') + (un.length > 2 ? '…' : ''), 'part', '查看']);
+  if (!calcBuy().ok) a.push(['bad', '購車合計與明細不符', '明細已修改，但合計沒有跟著更新。', 'more', '初始化']);
+  return a;
+}
+function road() {
+  const C = calcCare(); if (!C.last) return '';
+  const v = C.visits.slice(-4), a = v[0].km, z = C.next.km, pos = k => ((k - a) / Math.max(z - a, 1) * 100).toFixed(1);
+  return `<div class="road">${v.map(x => `<div class="stop" style="left:${pos(x.km)}%"><span><b>${fmt(x.km)}</b>${day(x.date).slice(2)}</span></div>`).join('')}<div class="stop next" style="left:100%"><span><b>${fmt(z)}</b>下次</span></div></div>`;
+}
+const VIEW = {
+  home() {
+    const C = calcCare(), P = calcParts(), B = calcBuy(), a = alerts();
+    return `<div class="hero"><div class="wrap"><p class="soft">${esc(V('菜單', 3, 2))}</p>
+      <h1>${C.next ? `下次保養 ${day(C.next.date)}<br>或 ${fmt(C.next.km)} km` : '尚無保養紀錄'}</h1>${road()}</div></div>
+     <div class="wrap two"><section><h2>待處理 ${a.length} 項</h2>${a.map(x => `<div class="alert ${x[0]}"><div><b>${esc(x[1])}</b><p>${esc(x[2])}</p></div>${btn('go', x[4], '', `data-p="${x[3]}"`)}</div>`).join('') || '<p class="soft">目前沒有待處理事項。</p>'}</section>
+     <section><h2>累計總花費</h2><p class="big" id="total">${money(B.sum + P.cost + C.cost)}</p>
+      ${bars([['購車（含舊車折抵與貸款利息）', B.sum], ['配件', P.cost], ['保養', C.cost]])}
+      <small>不含油資、停車、續保與其他稅費。</small></section></div>`;
+  },
+  care() {
+    const C = calcCare(), s = '保養時程';
+    return `<div class="wrap"><section><div class="head"><h1>保養</h1>${C.col <= 25 ? btn('visit', '新增保養', 'main', 'data-c="0"') : ''}</div>
+     ${C.next ? `<div class="figs"><p><small>下次日期</small><b>${day(C.next.date)}</b></p><p><small>或里程</small><b>${fmt(C.next.km)} km</b></p><p><small>累計費用</small><b>${money(C.cost)}</b></p></div>` : ''}
+     <h3>下次應換</h3><div class="visit"><div class="items" style="margin:0">${C.plan.map(x => `<span class="tag blue">${esc(x)}</span>`).join('') || '<span class="soft">時程表沒有標示項目</span>'}</div></div></section>
+     <div class="two"><section><h2 style="margin-bottom:12px">保養紀錄</h2><ul class="rows">${[...C.visits].reverse().map(v => { const p = C.visits[C.visits.indexOf(v) - 1]; return `<li class="visit"><div class="head" style="margin:0"><div><b>${day(v.date)}</b>　${fmt(v.km)} km<br><small>${money(v.cost)}${p ? `，距上次 ${fmt(v.km - p.km)} km、${daysTo(p.date, v.date)} 天` : ''}</small></div>${btn('visit', '修改', '', `data-c="${v.c}"`)}</div><div class="items">${v.items.map(x => `<span class="tag">${esc(x[0])} ${esc(x[1])}</span>`).join('')}</div></li>`; }).join('')}</ul></section>
+     <section><h2>各次費用</h2>${bars(C.visits.map(v => [day(v.date), v.cost]))}</section></div>
+     <section><h2 style="margin-bottom:12px">完整時程表</h2><div class="scroll"><table class="plan">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(r => '<tr>' + Array.from({ length: 25 }, (_, i) => { const t = flat(V(s, r, i + 1)), h = r < 3 || !i ? 'th' : 'td'; return `<${h} class="${i + 1 === C.col ? 'on' : ''}">${t === '更換' ? '●' : esc(t)}</${h}>`; }).join('') + '</tr>').join('')}</table></div><small>● 為應更換，反白欄為下一次。</small></section></div>`;
+  },
+  loan() {
+    const L = calcLoan(), name = { done: '已扣帳', pre: '已預繳', gap: '未登錄', todo: '未到期' }, s = '貸款細目';
+    return `<div class="wrap"><section><h1 style="margin-bottom:20px">貸款</h1><div class="figs"><p><small>剩餘本金（登錄至第 ${L.last} 期）</small><b>${money(L.left)}</b></p><p><small>已登錄利息</small><b>${money(L.interest)}</b></p><p><small>已扣帳／已預繳／未登錄</small><b>${L.count('done')}／${L.count('pre')}／${L.count('gap')}</b></p></div>
+     <div class="ticks">${L.list.map(x => `<span class="${x.st}" title="第 ${x.no} 期 ${name[x.st]}">${x.no}</span>`).join('')}</div>
+     <small>實心為已扣帳，粗框為已預繳，虛線為過期限但未登錄（不代表未繳）。</small></section>
+     <section><div class="head"><h2>各期明細</h2><select id="fLoan" aria-label="篩選期別" style="width:auto"><option value="">全部期別</option>${Object.entries(name).map(([k, v]) => `<option value="${k}" ${F.loan === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+     <ul class="rows">${L.list.filter(x => !F.loan || x.st === F.loan).map(x => `<li><button type="button" class="row" data-a="pay" data-r="${x.r}"><span><b>第 ${x.no} 期</b>　<span class="tag ${x.st === 'gap' ? 'red' : x.st === 'todo' ? '' : 'blue'}">${name[x.st]}</span><br><small>期限 ${day(x.due)}${x.preD ? `，預繳 ${day(x.preD)}` : ''}${x.paid ? `，扣帳 ${day(x.paid)}` : ''}</small>${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</span><span>${money(x.amt)}<br><i>${x.st === 'done' ? '修改' : '登錄'}</i></span></button></li>`).join('') || '<li class="row">沒有符合的期別</li>'}</ul></section>
+     <section><h2 style="margin-bottom:12px">轉帳資料</h2><ul class="rows"><li class="row"><span class="k">${esc(V(s, 1, 1))}</span><span>銀行代號 ${esc(V(s, 3, 2))}</span></li><li>${secret('繳款帳號', V(s, 4, 2))}</li></ul></section></div>`;
+  },
+  part() {
+    const P = calcParts(), shops = [...new Set(P.list.map(x => x.shop).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-TW'));
+    const q = F.q.toLowerCase(), hit = P.list.filter(x => (!q || (x.name + x.shop).toLowerCase().includes(q)) && (!F.shop || x.shop === F.shop) && (!F.st || (F.st === 'y') === !!x.fit)).sort((a, b) => b.date.localeCompare(a.date) || b.r - a.r);
+    const by = {}; P.list.forEach(x => by[x.shop || '未填'] = (by[x.shop || '未填'] || 0) + x.price);
+    return `<div class="wrap"><section><div class="head"><h1>配件</h1>${btn('part', '新增配件', 'main', 'data-r="0"')}</div>
+     <div class="tools"><input type="search" id="fQ" placeholder="搜尋品項或通路" aria-label="搜尋品項或通路" value="${esc(F.q)}"><select id="fShop" aria-label="通路"><option value="">全部通路</option>${shops.map(x => `<option ${F.shop === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><select id="fSt" aria-label="安裝狀態"><option value="">全部狀態</option><option value="y" ${F.st === 'y' ? 'selected' : ''}>已安裝</option><option value="n" ${F.st === 'n' ? 'selected' : ''}>未標示安裝</option></select></div>
+     <p id="sum" style="margin-bottom:12px"><b>${hit.length} 件，${money(hit.reduce((a, x) => a + x.price, 0))}</b></p>
+     <ul class="rows">${hit.map(x => `<li><button type="button" class="row" data-a="part" data-r="${x.r}"><span><b>${esc(x.name)}</b><br><small>${day(x.date)}　${esc(x.shop)}　${esc(x.how)}</small>${x.fit ? '' : ' <span class="tag red">未標示安裝</span>'}</span><span>${money(x.price)}</span></button></li>`).join('') || '<li class="row">沒有符合的配件</li>'}</ul></section>
+     <section><h2>花費最多的通路</h2>${bars(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 6))}</section></div>`;
+  },
+  buy() {
+    const s = '菜單', B = calcBuy(), n = r => kv(s, r, 2, flat(V(s, r, 1)), 'number', money(N(s, r, 2)), '沿用試算表的正負號');
+    const tot = (r, l) => `<li class="row"><b class="k">${l}</b><span><b>${money(N(s, r, 2))}</b></span></li>`;
+    return `<div class="wrap"><section><h1 style="margin-bottom:20px">購車</h1><p class="big">${money(B.sum)}</p><small>含舊車折抵與尚未到期的貸款利息</small></section>
+     <div class="two"><section><h2 style="margin-bottom:12px">車輛</h2><ul class="rows">${kv(s, 1, 2, '訂車日期', 'date', day(V(s, 1, 2)))}${[2, 3, 4].map(r => kv(s, r, 2, flat(V(s, r, 1)), 'text')).join('')}<li>${secret('車牌號碼', V(s, 33, 2))}</li>${[5, 6, 7, 8].map(n).join('')}${tot(9, '合計車輛款項')}</ul></section>
+     <section><h2 style="margin-bottom:12px">付款</h2><ul class="rows">${[10, 11, 12, 13, 14, 15, 16, 18, 19, 20].map(n).join('')}${tot(24, '總計')}</ul></section></div>
+     <div class="two"><section><h2 style="margin-bottom:12px">業務贈送</h2><ul class="rows">${[26, 27, 28, 29, 30, 31].map((r, i) => kv(s, r, 2, '贈品 ' + (i + 1), 'text')).join('')}</ul></section>
+     <section><h2 style="margin-bottom:12px">隔熱紙</h2><ul class="rows">${[2, 3, 4, 5].map(r => kv(s, r, 7, V(s, r, 6), 'text')).join('')}</ul></section></div>
+     <section><h2 style="margin-bottom:12px">隔熱紙規格</h2><div class="scroll"><table>${[10, 11, 12, 13, 14, 15, 16].map((r, i) => '<tr>' + [6, 7, 8, 9, 10, 11, 12].map(c => i ? `<td>${esc(T(s, r, c))}</td>` : `<th>${esc(T(s, r, c))}</th>`).join('') + '</tr>').join('')}</table></div></section></div>`;
+  },
+  safe() {
+    const s = '車險', end = V(s, 1, 4), n = end ? daysTo(D.today, end) : null;
+    return `<div class="wrap"><section><h1 style="margin-bottom:20px">保險</h1>${n === null ? '' : `<div class="alert ${n <= 60 ? 'bad' : ''}"><div><b>${n < 0 ? `紀錄已過期 ${-n} 天` : `還有 ${n} 天到期`}</b><p>${n < 0 ? '若已續保，請更新下方資料。舊值會保留在異動紀錄。' : '保期到 ' + day(end)}</p></div></div>`}</section>
+     <section><div class="head"><h2>保單</h2>${btn('policy', '更新保單', 'main')}</div><ul class="rows">${[['保險期間', day(V(s, 1, 2)) + ' ～ ' + day(end)], ['保險公司', T(s, 2, 2)], ['險種', T(s, 3, 2)], ['條件', T(s, 3, 3)], ['保額', T(s, 3, 4)], ['備註', T(s, 3, 5)]].map(x => `<li class="row"><span class="k">${x[0]}</span><span>${esc(x[1]) || '未填'}</span></li>`).join('')}</ul></section></div>`;
+  },
+  spec() {
+    const t = F.tab, q = F.q.toLowerCase();
+    let body = '';
+    if (t === '原廠規格') {
+      const g = D.sheets[t]?.v || [], L = [], R = [];
+      g.forEach((_, i) => {
+        const r = i + 1, a = flat(V(t, r, 1)), b = [2, 3, 4, 5].map(c => T(t, r, c)).filter(Boolean), k = flat(V(t, r, 7)), v = [8, 9].map(c => T(t, r, c)).filter(Boolean);
+        const has = x => !q || x.toLowerCase().includes(q);
+        const head = x => q ? '' : `<li class="row" style="padding-top:22px"><h3>${esc(x)}</h3></li>`;
+        const line = (c, k, v) => has(k + v.join()) ? `<li><button type="button" class="row" data-a="spec" data-r="${r}" data-c="${c}"><span class="k">${esc(k.replace(/__/g, ' ').replace(/：$/, ''))}</span><span>${esc(v.join('／'))}</span></button></li>` : '';
+        if (a && (r === 1 || !b.length || a === '類型')) L.push(head(a.split(' ')[0] === '燈泡' ? '燈泡' : a)); else if (a) L.push(line(2, a, b));
+        if (k && !v.length) R.push(head(k)); else if (k) R.push(line(8, k, v));
+      });
+      body = `<div class="two"><ul class="rows">${R.join('')}</ul><ul class="rows">${L.join('').replace('<h3>類型</h3>', '<small>類型／規格／功率（瓦特）</small>').replace('<h3>輪胎規格</h3>', '<h3>胎壓</h3><small>正常負載前／後，全負載前／後</small>')}</ul></div>`;
+    } else {
+      const first = t === '輪胎' ? 3 : 2, tire = t === '輪胎', g = D.sheets[t]?.v || [];
+      let list = g.slice(first - 1).map((v, i) => ({ r: i + first, v })).filter(x => x.v.some(Boolean) && (!q || x.v.join(' ').toLowerCase().includes(q)));
+      if (tire && F.sort) list.sort((a, b) => F.sort === '6' ? num(a.v[5].replace(/[^\d.]/g, '')) - num(b.v[5].replace(/[^\d.]/g, '')) : a.v[F.sort - 1].localeCompare(b.v[F.sort - 1]));
+      body = `<ul class="rows">${list.map(x => `<li><button type="button" class="row" data-a="item" data-r="${x.r}"><span><b>${esc(tire ? x.v[1] : x.v[0])}</b><br><small>${esc(tire ? x.v[0] : [x.v[1], x.v[2], x.v[4]].filter(Boolean).join('，'))}</small></span><span>${tire ? `滾阻 <b>${esc(x.v[2])}</b>　濕抓 <b>${esc(x.v[3])}</b><br><small>噪音 ${esc(x.v[4])}，${esc(x.v[5])}</small>` : esc(T(t, x.r, 4))}</span></button></li>`).join('') || '<li class="row">沒有符合的資料</li>'}</ul>`;
+    }
+    return `<div class="wrap"><section><div class="head"><h1>規格</h1>${t === '原廠規格' ? '' : btn('item', '新增' + t, 'main', 'data-r="0"')}</div>
+     <div class="tabs">${['原廠規格', '冷氣濾網', '輪胎'].map(x => btn('tab', x, '', `data-t="${x}" aria-pressed="${x === t}"`)).join('')}</div>
+     <div class="tools"><input type="search" id="fQ" placeholder="搜尋${t}" aria-label="搜尋${t}" value="${esc(F.q)}">${t === '輪胎' ? `<select id="fSort" aria-label="排序">${[['', '試算表順序'], ['3', '滾動阻力'], ['4', '濕地抓地力'], ['6', '噪音 dB']].map(x => `<option value="${x[0]}" ${F.sort === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>` : ''}</div>${body}</section></div>`;
+  },
+  mod() {
+    if (!mods) { loadMods(); return '<div id="state"><div class="spin"></div><p>讀取模組數據中…</p></div>'; }
+    const q = F.mq.toLowerCase().replace(/\s/g, ''), all = mods.slice(3).filter(x => x[1]);
+    const hit = all.filter(x => (!F.note || q || x[7]) && (!q || x.join('').toLowerCase().replace(/\s/g, '').includes(q))), vin = mods[0]?.[7];
+    return `<div class="wrap"><section><h1 style="margin-bottom:20px">模組數據</h1>${vin ? `<ul class="rows" style="margin-bottom:20px"><li>${secret('VIN', vin)}</li></ul>` : ''}
+     <div class="tools"><input type="search" id="fM" placeholder="搜尋位址、模組、數據或說明，例如 726-04" aria-label="搜尋模組數據" value="${esc(F.mq)}">${btn('note', F.note ? '顯示全部' : '只看有說明')}</div>
+     <p id="sum" style="margin-bottom:12px"><b>${hit.length} 筆</b>${hit.length > 150 ? '，僅列出前 150 筆，請搜尋縮小範圍' : ''}　<small>唯讀</small></p>
+     <ul class="rows">${hit.slice(0, 150).map(x => `<li class="row"><span><b>${esc(x[1])}</b> ${x[0] ? `<span class="tag blue">${esc(x[0])}</span>` : ''}${x[7] ? `<br><small>${esc(x[7])}</small>` : ''}</span><code>${esc([x[2], x[3], x[4]].filter(Boolean).join(' '))}${x[6] ? '<br>' + esc(x[6]) : ''}</code></li>`).join('')}</ul></section></div>`;
+  },
+  more() {
+    return `<div class="wrap"><section><h1 style="margin-bottom:20px">更多</h1><ul class="rows">${PAGES.filter(x => x[2]).map(x => `<li><button type="button" class="row" data-a="go" data-p="${x[0]}"><span>${x[1]}</span><i>開啟</i></button></li>`).join('')}</ul></section>
+     <section><h2 style="margin-bottom:12px">原始分頁</h2><p class="soft" style="margin-bottom:12px">這三個分頁沒有文字資料，請直接在試算表查看。</p><div class="tools">${['備註', '保養廠', '解隱藏'].filter(x => D.links[x]).map(x => `<a class="btn" target="_blank" rel="noopener" href="${esc(D.links[x])}">${x}</a>`).join('')}${D.links['菜單'] ? `<a class="btn" target="_blank" rel="noopener" href="${esc(D.links['菜單'])}">開啟試算表</a>` : ''}</div></section>
+     <section><h2 style="margin-bottom:12px">系統</h2>${D.ready ? '<p class="soft" style="margin-bottom:12px">已完成初始化，修改都會寫入隱藏分頁「_異動紀錄」。</p>' : '<div class="alert bad" style="margin-bottom:12px"><div><b>尚未初始化</b><p>會新增隱藏分頁「_異動紀錄」，並把「菜單」B9、B22、B23、B24 改為公式。數值不符時會停止，不做變更。</p></div>' + btn('setup', '初始化', 'main') + '</div>'}
+     <div class="tools">${btn('reload', '重新整理')}${btn('check', '系統檢查')}</div>${check ? `<ul class="rows" id="checks">${check.map(x => `<li class="row"><span>${esc(x.label)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</span><span class="tag ${x.ok ? 'blue' : 'red'}">${x.ok ? '正常' : '異常'}</span></li>`).join('')}</ul>` : ''}</section></div>`;
+  }
+};
+
+/* ---------- 畫面更新 ---------- */
+function nav() {
+  $('nav').innerHTML = '<div class="brand">車輛管理</div>' + PAGES.map(([k, l, wide]) => `<button type="button" data-a="go" data-p="${k}" class="${wide ? 'wide' : ''}" ${page === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
+}
+function draw(top) {
+  const f = document.activeElement, id = f && f.id && f.matches('input,select') ? f.id : '', at = id && f.type === 'search' ? f.selectionStart : null;
+  nav(); $('app').innerHTML = VIEW[page]();
+  if (id && $(id)) { $(id).focus(); if (at !== null) $(id).setSelectionRange(at, at); }
+  if (top) scrollTo(0, 0);
+}
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').hidden = true, 3500); }
+function fail(e) { $('nav').hidden = true; $('app').innerHTML = `<div id="state"><h2>無法讀取資料</h2><p>${esc(e.message)}</p>${btn('reload', '再試一次', 'main')}</div>`; }
+async function load() {
+  try { D = await call('apiLoad'); mods = null; $('nav').hidden = false; draw(); return true; } catch (e) { fail(e); }
+}
+async function loadMods() {
+  try { mods = await call('apiLoadModules'); if (page === 'mod') draw(); }
+  catch (e) { if (page === 'mod') { page = 'more'; draw(); } toast(e.message); }
+}
+
+/* ---------- 編輯面板 ---------- */
+let S = null;                                                   // 目前開啟的表單
+function open(o) {
+  S = o; $('dlgT').textContent = o.title; $('err').hidden = true; $('del').hidden = !o.del; $('del').textContent = '刪除'; $('cancel').textContent = '取消'; $('ok').textContent = o.ok || '儲存';
+  $('fields').innerHTML = o.fields.map((f, i) => `<label for="f${i}">${esc(f.label)}${f.req ? '（必填）' : ''}${f.pick
+    ? `<select id="f${i}">${[...new Set(['', ...f.pick, f.v])].map(x => `<option value="${esc(x)}" ${x === f.v ? 'selected' : ''}>${esc(x) || '未填'}</option>`).join('')}</select>`
+    : `<input id="f${i}" ${f.type === 'date' ? 'type="date"' : f.type === 'number' ? 'inputmode="decimal"' : ''} ${f.list ? `list="${f.list}"` : ''} value="${esc(f.v)}" autocomplete="off">`}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`).join('');
+  $('dlg').showModal();
+}
+const vals = () => S.fields.map((f, i) => $('f' + i).value.trim());
+const dirty = () => vals().some((v, i) => v !== String(S.fields[i].v).trim());
+const err = t => { $('err').textContent = t; $('err').hidden = !t; };
+function leave() { if (dirty() && $('cancel').textContent === '取消') { $('cancel').textContent = '放棄變更'; err('有尚未儲存的變更，再按一次「放棄變更」即關閉。'); } else $('dlg').close(); }
+async function run(fn, arg, msg) {
+  [...$('form').elements].forEach(x => x.disabled = true); const ok = $('ok').textContent; $('ok').textContent = '儲存中…';
+  try { const r = await call(fn, arg); D.sheets[r.sheet] = r.grid; $('dlg').close(); draw(); toast(msg); }
+  catch (e) { err(e.message); }
+  finally { [...$('form').elements].forEach(x => x.disabled = false); $('ok').textContent = ok; }
+}
+$('form').onsubmit = e => {
+  e.preventDefault(); const v = vals();
+  for (let i = 0; i < v.length; i++) {
+    const f = S.fields[i], bad = f.req && !v[i] ? '請填寫「' + f.label + '」' : f.type === 'date' && $('f' + i).validity.badInput ? '「' + f.label + '」日期不完整' : f.type === 'number' && v[i] && !Number.isFinite(Number(v[i].replace(/,/g, ''))) ? '「' + f.label + '」請輸入數字' : '';
+    if (bad) { err(bad); $('f' + i).focus(); return; }
+  }
+  const msg = S.valid && S.valid(v); if (msg) return err(msg);
+  err(''); S.save(v);
+};
+$('del').onclick = () => { if ($('del').textContent === '刪除') { $('del').textContent = '確定刪除'; err('刪除後試算表會移除這一列。舊值保留在異動紀錄。'); } else S.del(); };
+$('cancel').onclick = leave;
+$('dlg').addEventListener('cancel', e => { e.preventDefault(); leave(); });
+
+/** 只送出有變動的欄位；guard 帶整筆舊值，讓後端判斷是否被別人改過 */
+function saveCells(sheet, fields, v, extra = []) {
+  const all = fields.map((f, i) => ({ r: f.r, c: f.c, old: V(sheet, f.r, f.c), v: v[i] })).concat(extra);
+  const edits = all.filter(x => String(x.v) !== String(x.old).trim());
+  if (!edits.length) { $('dlg').close(); return toast('沒有變更'); }
+  return run('apiSave', { sheet, edits: edits.map(x => ({ r: x.r, c: x.c, v: x.v })), guard: all.map(x => ({ r: x.r, c: x.c, v: x.old })).concat(S.guard || []) }, '已儲存');
+}
+const simple = (sheet, title, fields, o = {}) => { fields.forEach(f => f.v = f.v ?? V(sheet, f.r, f.c)); open({ title, fields, ...o, save: v => saveCells(sheet, fields, v) }); };
+
+const ACT = {
+  go(d) { page = d.p; F.q = ''; draw(true); },
+  tab(d) { F.tab = d.t; F.q = ''; draw(); },
+  show(d) { shown[d.k] = !shown[d.k]; draw(); },
+  note() { F.note = !F.note; draw(); },
+  async reload(d, b) { b.disabled = true; if (await load()) toast('已更新為最新資料'); },
+  async check(d, b) { b.disabled = true; b.textContent = '檢查中…'; try { check = await call('apiCheck'); } catch (e) { toast(e.message); } draw(); },
+  async setup(d, b) { b.disabled = true; try { const r = await call('apiSetup'); await load(); toast(r.done.length ? '初始化完成' : '先前已完成初始化'); } catch (e) { toast(e.message); b.disabled = false; } },
+  cell(d) { simple(d.s, d.l, [{ label: d.l, r: +d.r, c: +d.c, type: d.t, hint: d.h }], { guard: +d.c > 1 ? [{ r: +d.r, c: d.s === '菜單' && +d.c === 7 ? 6 : 1, v: V(d.s, +d.r, d.s === '菜單' && +d.c === 7 ? 6 : 1) }] : [] }); },
+  policy() {
+    const s = '車險';
+    simple(s, '更新保單', [{ label: '起日', r: 1, c: 2, type: 'date', req: 1 }, { label: '迄日', r: 1, c: 4, type: 'date', req: 1 }, { label: '保險公司', r: 2, c: 2 }, { label: '險種', r: 3, c: 2 }, { label: '條件', r: 3, c: 3 }, { label: '保額', r: 3, c: 4 }, { label: '備註', r: 3, c: 5 }], { valid: v => v[1] <= v[0] ? '迄日必須晚於起日' : '' });
+  },
+  spec(d) {
+    const s = '原廠規格', r = +d.r, from = +d.c, k = from === 2 ? 1 : 7, cols = (from === 2 ? [2, 3, 4, 5] : [8, 9]).filter(c => V(s, r, c) !== '');
+    simple(s, flat(V(s, r, k)).replace(/__/g, ' ').replace(/：$/, ''), cols.map((c, i) => ({ label: cols.length > 1 ? '內容 ' + (i + 1) : '內容', r, c })), { guard: [{ r, c: k, v: V(s, r, k) }] });
+  },
+  pay(d) {
+    const s = '貸款細目', r = +d.r, amt = N(s, r, 2);
+    simple(s, `第 ${N(s, r, 1)} 期`, [{ label: '預繳日期', r, c: 4, type: 'date', hint: '期限 ' + day(V(s, r, 3)) }, { label: '預繳金額', r, c: 5, type: 'number', hint: '應繳 ' + money(amt) }, { label: '實際扣帳日期', r, c: 6, type: 'date' }, { label: '利息', r, c: 7, type: 'number' }, { label: '本金', r, c: 8, type: 'number', hint: '填入利息後自動帶出，可修改' }, { label: '備註', r, c: 10 }], {
+      guard: [{ r, c: 1, v: V(s, r, 1) }],
+      valid: v => !!v[3] !== !!v[4] ? '利息與本金請一起填寫' : v[3] && Math.abs(num(v[3]) + num(v[4]) - amt) > .001 ? `利息加本金應等於應繳金額 ${fmt(amt)}` : '' });
+    $('f0').onchange = () => { if ($('f0').value && !$('f1').value) $('f1').value = amt; };
+    $('f3').onchange = () => { const n = $('f3').value.trim(); if (n && Number.isFinite(Number(n)) && !$('f4').value) $('f4').value = amt - Number(n); };
+  },
+  part(d) {
+    const s = '配件', r = +d.r, L = [['購買日期', 'date', 1], ['購買地點'], ['品項', '', 1], ['價格', 'number'], ['安裝方式', '', 0, ['自行安裝', '廠商安裝']], ['到貨', '', 0, ['已到貨']], ['安裝狀態', '', 0, ['已安裝']]];
+    const fields = L.map((x, i) => ({ label: x[0], type: x[1], req: x[2], pick: x[3], r, c: i + 1, v: r ? V(s, r, i + 1) : i ? '' : D.today }));
+    open({ title: r ? '修改配件' : '新增配件', fields, save: v => r ? saveCells(s, fields, v) : run('apiAppend', { sheet: s, values: v }, '已新增配件'),
+      del: r ? () => run('apiDelete', { sheet: s, row: r, guard: fields.map(f => f.v) }, '已刪除配件') : null });
+  },
+  item(d) {
+    const s = F.tab, r = +d.r, L = s === '輪胎' ? ['品牌', '型號', '滾動阻力等級', '濕地抓地力等級', '滾動噪音等級', '噪音分貝'] : ['品牌／型號', '類型', '功能特色', '價格', '適用需求'];
+    const fields = L.map((x, i) => ({ label: x, req: i === 0 || (s === '輪胎' && i === 1), r, c: i + 1, v: r ? V(s, r, i + 1) : '', hint: x === '噪音分貝' ? '例如 69 dB' : '' }));
+    open({ title: (r ? '修改' : '新增') + s, fields, save: v => r ? saveCells(s, fields, v) : run('apiAppend', { sheet: s, values: v }, '已新增') });
+  },
+  visit(d) {
+    const s = '保養時程', C = calcCare(), c = +d.c || C.col, isNew = !+d.c, g = (r) => V(s, r, c), prev = C.visits.filter(v => v.c < c).pop(), next = C.visits.find(v => v.c > c);
+    const have = C.rows.map(x => x.name), more = isNew ? C.plan.filter(x => !have.includes(x)) : [], free = Math.max(28, ...C.rows.map(x => x.r + 1));
+    const fields = [{ label: '保養日期', type: 'date', req: 1, r: 17, c, v: isNew ? D.today : g(17) }, { label: '費用', type: 'number', req: 1, r: 18, c, v: g(18) }, { label: '里程（km）', type: 'number', req: 1, r: 19, c, v: g(19), hint: prev ? '上次 ' + fmt(prev.km) + ' km' : '' },
+      ...C.rows.map(x => ({ label: x.name, list: 'qty', r: x.r, c, v: g(x.r), hint: isNew && C.plan.includes(x.name) ? '時程表標示本次應換' : '' })),
+      ...more.slice(0, 41 - free).map((x, i) => ({ label: x, list: 'qty', r: free + i, c, v: '', hint: '時程表標示本次應換，填寫後會新增為紀錄項目', add: x }))];
+    open({ title: isNew ? `新增第 ${C.visits.length + 1} 次保養` : `修改 ${day(g(17))} 保養`, fields,
+      valid: v => v[0] > D.today ? '保養日期不能晚於今天' : prev && v[0] < prev.date ? '日期不能早於上一次保養' : next && v[0] > next.date ? '日期不能晚於下一次保養' : prev && num(v[2]) < prev.km ? '里程不能低於上一次的 ' + fmt(prev.km) + ' km' : next && num(v[2]) > next.km ? '里程不能高於下一次的 ' + fmt(next.km) + ' km' : num(v[1]) < 0 ? '費用不能是負數' : '',
+      save(v) {
+        const extra = isNew ? [{ r: 20, c, old: g(20), v: '實際保養' }] : [];
+        // 新項目由上往下補列，沒填的不寫入
+        let at = free; const use = [], uv = [];
+        fields.forEach((f, i) => { if (!f.add) { use.push(f); uv.push(v[i]); } else if (v[i]) { extra.push({ r: at, c: 1, old: V(s, at, 1), v: f.add }, { r: at, c, old: V(s, at, c), v: v[i] }); at++; } });
+        return saveCells(s, use, uv, extra);
+      } });
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset, b); });
+const bind = { fQ: 'q', fM: 'mq', fShop: 'shop', fSt: 'st', fLoan: 'loan', fSort: 'sort' };
+let ime = false;                                                // 注音輸入選字期間不重繪
+const filter = e => { const k = bind[e.target.id]; if (k && !ime) { F[k] = e.target.value; draw(); } };
+document.addEventListener('compositionstart', () => ime = true);
+document.addEventListener('compositionend', e => { ime = false; filter(e); });
+document.addEventListener('input', filter);
+load();
+}
+</script>
+</body>
+</html>

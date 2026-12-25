@@ -1,0 +1,46 @@
+name: 車輛管理網頁
+on:
+  push:
+    branches: [main]
+    paths: ['car-webapp/**', '.github/workflows/car-webapp.yml']
+  pull_request:
+    paths: ['car-webapp/**', '.github/workflows/car-webapp.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        working-directory: car-webapp
+      - run: node test/run.js
+        working-directory: car-webapp
+
+  deploy:
+    needs: test
+    # 只有 main 分支會部署；PR 只跑測試
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: car-webapp-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 推送並部署
+        working-directory: car-webapp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then echo "::error::尚未設定 CLASPRC_JSON，請依 README 設定 Secrets"; exit 1; fi
+          (umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json)
+          ./deploy.sh
