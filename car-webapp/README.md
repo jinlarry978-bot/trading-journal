@@ -4,7 +4,9 @@
 
 > 本 repo 是公開的。試算表 ID、Email、指令碼 ID、部署 ID 與登入憑證只能放在 GitHub Secrets，不要寫進任何檔案。
 
-## 首次設定（只做一次）
+> 自動推送是選用功能。沒有設定 `CLASPRC_JSON` 時，GitHub 只跑測試、不部署；改版時在已登入 clasp 的電腦執行 `deploy.sh`，並帶入 `DEPLOYMENT_ID` 以沿用同一個網址。
+
+## 啟用自動推送（只做一次）
 
 請用**對試算表有編輯權限**的 Google 帳號操作。
 

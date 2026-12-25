@@ -41,6 +41,6 @@ jobs:
           SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
           ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
         run: |
-          if [ -z "$CLASPRC_JSON" ]; then echo "::error::尚未設定 CLASPRC_JSON，請依 README 設定 Secrets"; exit 1; fi
+          if [ -z "$CLASPRC_JSON" ]; then echo "::notice::未啟用自動推送（沒有 CLASPRC_JSON），略過部署"; exit 0; fi
           (umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json)
           ./deploy.sh
